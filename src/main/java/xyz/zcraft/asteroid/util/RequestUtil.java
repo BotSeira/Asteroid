@@ -8,8 +8,6 @@ import xyz.zcraft.asteroid.exception.ApiException;
 import xyz.zcraft.asteroid.network.ErrorCode;
 import xyz.zcraft.asteroid.network.Response;
 
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
@@ -103,7 +101,7 @@ public class RequestUtil {
     public static String requireString(Context context, String param) throws ApiException {
         final String s = context.queryParam(param);
         if (s != null && !s.isBlank()) {
-            return URLDecoder.decode(s, StandardCharsets.UTF_8);
+            return s;
         } else {
             throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Missing or empty parameter: " + param);
         }
@@ -112,7 +110,7 @@ public class RequestUtil {
     public static String optionalString(Context context, String param) throws ApiException {
         final String s = context.queryParam(param);
         if (s != null && !s.isBlank()) {
-            return URLDecoder.decode(s, StandardCharsets.UTF_8);
+            return s;
         } else {
             return null;
         }
@@ -121,7 +119,7 @@ public class RequestUtil {
     public static String optionalString(Context context, String param, String fallback) throws ApiException {
         final String s = context.queryParam(param);
         if (s != null && !s.isBlank()) {
-            return URLDecoder.decode(s, StandardCharsets.UTF_8);
+            return s;
         } else {
             return fallback;
         }

@@ -27,12 +27,17 @@
     <!--suppress ThymeleafObsoleteInlineAttributeInspection -->
     <script th:inline="javascript">
         document.addEventListener("DOMContentLoaded", () => {
-            const text = /*[[${text}]]*/ 'Burning';
+            const text = /*[[${text}]]*/ 'Burning\nText';
+
+            const lines = text.split(/\r\n|\r|\n/);
+
+            let lineHeight;
+            let textTop;
 
             const config = {
                 font: "Times New Roman",
                 fontSize: 64,
-                textColor: "#ff2222",
+                textColor: "#ff0000",
                 speed: 40,
                 smokeThreshold: 50,
                 warmupFrames: 60
@@ -74,30 +79,49 @@
             function initialize() {
                 const measure = document.createElement("canvas").getContext("2d");
 
-                let size = Math.min(
-                    config.fontSize,
-                    window.innerHeight / 2
-                );
+                let size = config.fontSize;
 
-                measure.font = `${size}px ${config.font}`;
+                function calculateDimensions() {
+                    measure.font = `${size}px ${config.font}`;
+
+                    const maxWidth = lines.reduce(
+                        (max, line) => Math.max(max, measure.measureText(line).width),
+                        0
+                    );
+
+                    const lineHeight = Math.ceil(size * 1.2);
+                    const textTop = Math.ceil(size * 0.35);
+
+                    const height = Math.ceil(
+                        textTop + lines.length * lineHeight + size * 0.15
+                    );
+
+                    return { maxWidth, lineHeight, textTop, height };
+                }
+
+                let dimensions = calculateDimensions();
 
                 while (
-                    measure.measureText(text).width >
-                    window.innerWidth * 0.9 &&
+                    (
+                        dimensions.maxWidth * 1.05 > window.innerWidth * 0.9 ||
+                        dimensions.height > window.innerHeight * 0.9
+                    ) &&
                     size > 10
                     ) {
                     size--;
-                    measure.font = `${size}px ${config.font}`;
+                    dimensions = calculateDimensions();
                 }
 
                 fontString = `${size}px ${config.font}`;
+                lineHeight = dimensions.lineHeight;
+                textTop = dimensions.textTop;
 
-                // Same canvas proportions as the original library
-                canvas.width = Math.ceil(
-                    measure.measureText(text).width * 1.05
+                canvas.width = Math.max(
+                    1,
+                    Math.ceil(dimensions.maxWidth * 1.05)
                 );
 
-                canvas.height = Math.floor(size * 1.4);
+                canvas.height = Math.max(1, dimensions.height);
 
                 fireDecay = 55 / size;
 
@@ -107,7 +131,6 @@
                 image = ctx.createImageData(w, h);
                 imageFlame = ctx.createImageData(w, h);
 
-                // Draw the text into a separate source bitmap
                 const source = document.createElement("canvas");
                 source.width = w;
                 source.height = h;
@@ -117,13 +140,24 @@
                 sourceCtx.fillStyle = "#000";
                 sourceCtx.fillRect(0, 0, w, h);
 
-                sourceCtx.fillStyle = "#fff";
-                sourceCtx.font = fontString;
-                sourceCtx.textAlign = "center";
-                sourceCtx.textBaseline = "bottom";
-                sourceCtx.fillText(text, w / 2, h);
+                drawText(sourceCtx, "#fff");
 
                 imageSource = sourceCtx.getImageData(0, 0, w, h);
+            }
+
+            function drawText(context, color) {
+                context.fillStyle = color;
+                context.font = fontString;
+                context.textAlign = "center";
+                context.textBaseline = "top";
+
+                for (let i = 0; i < lines.length; i++) {
+                    context.fillText(
+                        lines[i],
+                        canvas.width / 2,
+                        textTop + i * lineHeight
+                    );
+                }
             }
 
             function updateFlame() {
@@ -185,15 +219,7 @@
 
                 ctx.putImageData(image, 0, 0);
 
-                ctx.fillStyle = config.textColor;
-                ctx.font = fontString;
-                ctx.textAlign = "center";
-                ctx.textBaseline = "bottom";
-                ctx.fillText(
-                    text,
-                    canvas.width / 2,
-                    canvas.height
-                );
+                drawText(ctx, config.textColor);
             }
 
             function render() {
