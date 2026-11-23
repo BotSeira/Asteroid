@@ -30,7 +30,7 @@ public class GachaApi {
     private final static HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
 
     @Getter
-    private final static String baseUrl = "https://osugacha.com";
+    private final static String baseUrl = "https://osugacha.net";
 
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(CLIENT::close));
