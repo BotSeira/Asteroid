@@ -92,9 +92,7 @@
                     const lineHeight = Math.ceil(size * 1.2);
                     const textTop = Math.ceil(size * 0.35);
 
-                    const height = Math.ceil(
-                        textTop + lines.length * lineHeight + size * 0.15
-                    );
+                    const height = Math.ceil(textTop + (lines.length - 1) * lineHeight + size * 1.1);
 
                     return { maxWidth, lineHeight, textTop, height };
                 }
