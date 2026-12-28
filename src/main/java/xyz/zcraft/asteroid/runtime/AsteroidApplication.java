@@ -23,10 +23,18 @@ public class AsteroidApplication implements AutoCloseable {
 
     public void run() throws IOException, InterruptedException {
         runner = Thread.currentThread();
-        if (stopSignal.getCount() == 0) return;
+        if (closed.get() || stopSignal.getCount() == 0) return;
         WebServer created = new WebServer(config);
         server = created;
+        if (closed.get()) {
+            created.close();
+            return;
+        }
         created.start();
+        if (closed.get()) {
+            created.close();
+            return;
+        }
         LOG.info("Asteroid is ready");
         stopSignal.await();
     }

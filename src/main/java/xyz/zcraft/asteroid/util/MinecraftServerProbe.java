@@ -73,6 +73,9 @@ public class MinecraftServerProbe {
             }
 
             int jsonLength = readVarInt(in);
+            if (jsonLength < 0 || jsonLength > 2_097_152) {
+                throw new IOException("Invalid status JSON length: " + jsonLength);
+            }
             byte[] jsonBytes = in.readNBytes(jsonLength);
 
             if (jsonBytes.length != jsonLength) {
@@ -81,7 +84,16 @@ public class MinecraftServerProbe {
 
             String json = new String(jsonBytes, StandardCharsets.UTF_8);
 
-            JsonObject status = JsonParser.parseString(json).getAsJsonObject();
+            com.google.gson.JsonElement parsedStatus;
+            try {
+                parsedStatus = JsonParser.parseString(json);
+            } catch (com.google.gson.JsonParseException e) {
+                throw new IOException("Invalid status JSON", e);
+            }
+            if (parsedStatus == null || !parsedStatus.isJsonObject()) {
+                throw new IOException("Invalid status JSON object");
+            }
+            JsonObject status = parsedStatus.getAsJsonObject();
 
             // Ping
             long payload = System.currentTimeMillis();
@@ -139,8 +151,9 @@ public class MinecraftServerProbe {
                 "com.sun.jndi.dns.DnsContextFactory"
         );
 
+        DirContext context = null;
         try {
-            DirContext context = new InitialDirContext(env);
+            context = new InitialDirContext(env);
 
             Attributes attributes = context.getAttributes(
                     srvName,
@@ -168,6 +181,13 @@ public class MinecraftServerProbe {
 
         } catch (Exception e) {
             return new ServerAddress(host, 25565);
+        } finally {
+            if (context != null) {
+                try {
+                    context.close();
+                } catch (Exception ignored) {
+                }
+            }
         }
     }
 

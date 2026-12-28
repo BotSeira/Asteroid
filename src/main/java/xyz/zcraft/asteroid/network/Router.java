@@ -29,16 +29,31 @@ public class Router {
     public Router(AppConfig conf) {
         this.conf = conf;
 
-        this.cos = new CosService(conf.cos());
-        this.browserService = new BrowserService(conf.browser().proxy());
+        CosService cosInit = null;
+        BrowserService browserInit = null;
+        MarketController marketInit = null;
+        try {
+            cosInit = new CosService(conf.cos());
+            browserInit = new BrowserService(conf.browser().proxy());
 
-        this.minecraftController = new MinecraftController();
-        this.ncmController = new NcmController();
-        this.braveSearchController = new BraveSearchController(conf.braveSearch());
-        this.browserUseController = new BrowserUseController(browserService, cos);
-        this.gachaController = new GachaController(browserService, conf.gacha());
-        this.marketController = new MarketController(conf.gacha(), renderer);
-        this.miscController = new MiscController(renderer);
+            this.cos = cosInit;
+            this.browserService = browserInit;
+            this.minecraftController = new MinecraftController();
+            this.ncmController = new NcmController();
+            this.braveSearchController = new BraveSearchController(conf.braveSearch());
+            this.browserUseController = new BrowserUseController(browserService, cos);
+            this.gachaController = new GachaController(browserService, conf.gacha());
+            marketInit = new MarketController(conf.gacha(), renderer);
+            this.marketController = marketInit;
+            this.miscController = new MiscController(renderer);
+        } catch (RuntimeException e) {
+            if (marketInit != null) marketInit.close();
+            else renderer.close();
+            templateController.close();
+            if (browserInit != null) browserInit.close();
+            if (cosInit != null) cosInit.close();
+            throw e;
+        }
 
         LOG.info("Router created");
     }

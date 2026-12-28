@@ -38,7 +38,10 @@ public class GachaApi {
 
     public static List<Own> getUserCardOwners(String apiKey, long uid) {
         final HttpResponse<String> response = get(apiKey, "/api/players/" + uid + "/owners");
-        final JsonArray array = JsonParser.parseString(response.body()).getAsJsonArray();
+        if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
+        final JsonElement parsed = JsonParser.parseString(response.body());
+        if (!parsed.isJsonArray()) return List.of();
+        final JsonArray array = parsed.getAsJsonArray();
         List<Own> result = new ArrayList<>(array.size());
 
         for (JsonElement elem : array) {
@@ -55,8 +58,12 @@ public class GachaApi {
                 .param("offset", String.valueOf(offset))
                 .param("sort", sort)
         );
-
-        final JsonArray array = JsonParser.parseString(response.body()).getAsJsonObject().get("items").getAsJsonArray();
+        if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
+        final JsonElement parsed = JsonParser.parseString(response.body());
+        if (!parsed.isJsonObject()) return List.of();
+        final JsonElement items = parsed.getAsJsonObject().get("items");
+        if (items == null || !items.isJsonArray()) return List.of();
+        final JsonArray array = items.getAsJsonArray();
         List<GachaPlayer> result = new ArrayList<>(array.size());
 
         for (JsonElement elem : array) {
@@ -78,7 +85,9 @@ public class GachaApi {
         final MarketListing<Card> newest = getMarketItemListings(apiKey, 10, 0, "newest", identifier, Card.class);
         final List<MarketOrder<Card>> marketOrders = newest.orders();
         return marketOrders.stream()
-                .filter(e -> identifier.getUsername().equalsIgnoreCase(e.obj().player().username()))
+                .filter(e -> e.obj() != null && e.obj().player() != null && e.obj().player().username() != null)
+                .filter(e -> identifier.getUsername().equalsIgnoreCase(e.obj().player().username())
+                        && (e.obj().sig() != null) == identifier.isSig())
                 .findFirst()
                 .map(MarketOrder::obj)
                 .map(GuideIdentifier.Card::from)
@@ -198,6 +207,9 @@ public class GachaApi {
 
             return response;
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             LOG.error("Failed to GET {}", path, e);
             throw new RuntimeException(e);
         }

@@ -10,8 +10,6 @@ import xyz.zcraft.asteroid.network.ErrorCode;
 import xyz.zcraft.asteroid.util.MinecraftServerProbe;
 
 import java.io.IOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,7 +22,7 @@ public class MinecraftController {
     private static final Pattern SERVER_PATTERN = Pattern.compile("^(?:https?://)?([a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+)(?::([0-9]+))?$");
 
     public void serverStatus(Context ctx) {
-        final String serverUrl = URLDecoder.decode(ctx.pathParam("server"), StandardCharsets.UTF_8);
+        final String serverUrl = ctx.pathParam("server");
 
         final Matcher matcher = SERVER_PATTERN.matcher(serverUrl);
 
@@ -33,7 +31,16 @@ public class MinecraftController {
         }
 
         final String host = matcher.group(1);
-        final Integer port = (matcher.groupCount() == 2 && matcher.group(2) != null) ? Integer.parseInt(matcher.group(2)) : null;
+        final Integer port;
+        if (matcher.groupCount() == 2 && matcher.group(2) != null) {
+            try {
+                port = Integer.parseInt(matcher.group(2));
+            } catch (NumberFormatException e) {
+                throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Invalid port");
+            }
+        } else {
+            port = null;
+        }
 
 
         if (port != null && (port < 1 || port > 65535)) {

@@ -70,13 +70,15 @@ public final class TemplateController implements AutoCloseable {
         }
         var data = new org.thymeleaf.context.Context();
         data.setVariables(variables);
+        CompletableFuture<Void> future;
         try {
-            ctx.future(() -> CompletableFuture.supplyAsync(() ->
+            future = CompletableFuture.supplyAsync(() ->
                             renderer.screenshot(engine.process(name, data)), renderer.executor())
-                    .thenAccept(bytes -> ctx.contentType("image/png").result(bytes)));
+                    .thenAccept(bytes -> ctx.contentType("image/png").result(bytes));
         } catch (RejectedExecutionException e) {
             throw new ApiException(ErrorCode.FETCH_FAILED, "Renderer busy");
         }
+        ctx.future(() -> future);
     }
 
     @Override

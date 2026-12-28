@@ -44,9 +44,13 @@ public class NcmApi {
         final HttpResponse<String> response = get("/search", Query.create().param("keywords", keywords), cookie);
         final JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
 
-        final JsonElement jsonElement = obj.get("result").getAsJsonObject().get("songs");
+        final JsonElement resultElem = obj.get("result");
+        if (resultElem == null || !resultElem.isJsonObject()) {
+            return List.of();
+        }
+        final JsonElement jsonElement = resultElem.getAsJsonObject().get("songs");
 
-        if (!jsonElement.isJsonArray()) {
+        if (jsonElement == null || !jsonElement.isJsonArray()) {
             return List.of();
         }
 
@@ -73,7 +77,7 @@ public class NcmApi {
 
         final JsonElement jsonElement = obj.get("songs");
 
-        if (!jsonElement.isJsonArray()) {
+        if (jsonElement == null || !jsonElement.isJsonArray()) {
             return List.of();
         }
 
@@ -93,10 +97,12 @@ public class NcmApi {
             final HttpResponse<String> response = get("/playlist/detail", Query.create().param("id", playlistId), cookie);
             final JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
             final JsonElement jsonElement = obj.get("playlist");
-            if (!jsonElement.isJsonObject()) {
+            if (jsonElement == null || !jsonElement.isJsonObject()) {
                 throw new ApiException(ErrorCode.NOT_FOUND, "No match found");
             }
             return GSON.fromJson(jsonElement, Playlist.class);
+        } catch (ApiException e) {
+            throw e;
         } catch (Exception e) {
             LOG.error("Error getting playlist info", e);
             throw new RuntimeException("Error getting playlist info", e);
@@ -107,7 +113,8 @@ public class NcmApi {
         try {
             final HttpResponse<String> response = get("/song/url/match", Query.create().param("id", id), cookie);
             final JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
-            return Optional.ofNullable(obj.get("data").getAsString());
+            final JsonElement data = obj.get("data");
+            return (data == null || data.isJsonNull()) ? Optional.empty() : Optional.ofNullable(data.getAsString());
         } catch (Exception e) {
             LOG.error("Error getting song url for {}", id, e);
         }
@@ -123,8 +130,12 @@ public class NcmApi {
                     cookie
             );
             final JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
-            final JsonElement jsonElement = obj.get("data").getAsJsonObject().get("result");
-            if (!jsonElement.isJsonArray()) {
+            final JsonElement dataElem = obj.get("data");
+            if (dataElem == null || !dataElem.isJsonObject()) {
+                return List.of();
+            }
+            final JsonElement jsonElement = dataElem.getAsJsonObject().get("result");
+            if (jsonElement == null || !jsonElement.isJsonArray()) {
                 return List.of();
             }
             final JsonArray resultArr = jsonElement.getAsJsonArray();
@@ -147,15 +158,25 @@ public class NcmApi {
             payload.addProperty("duration", duration);
             final HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(config.audioFp().endpoint() + "/api/audiofp"))
+                    .timeout(Duration.ofSeconds(30))
                     .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                     .header("Authorization", "Bearer " + config.audioFp().token())
                     .header("Content-Type", "application/json")
                     .build();
 
             final HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
-
-            return JsonParser.parseString(response.body()).getAsJsonObject().get("audioFP").getAsString();
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("audioFP HTTP " + response.statusCode());
+            }
+            JsonElement audioFp = JsonParser.parseString(response.body()).getAsJsonObject().get("audioFP");
+            if (audioFp == null || audioFp.isJsonNull()) {
+                throw new RuntimeException("audioFP field missing");
+            }
+            return audioFp.getAsString();
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             LOG.error("Error getting audioFp", e);
             throw new RuntimeException(e);
         }
@@ -176,6 +197,7 @@ public class NcmApi {
         try {
             final HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint + path + query.build()))
+                    .timeout(Duration.ofSeconds(30))
                     .header("Cookie", cookie == null ? "" : cookie)
                     .GET()
                     .build();
@@ -188,6 +210,9 @@ public class NcmApi {
 
             return response;
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             LOG.error("Failed to GET {}", path, e);
             throw new RuntimeException(e);
         }

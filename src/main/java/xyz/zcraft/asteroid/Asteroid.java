@@ -45,7 +45,7 @@ public class Asteroid {
             return;
         }
 
-        if (conf.asteroid().debugMode()) {
+        if (Boolean.TRUE.equals(conf.asteroid().debugMode())) {
             Configurator.setRootLevel(Level.DEBUG);
             LOG.warn("Debug mode is enabled. Disable it in production.");
         }

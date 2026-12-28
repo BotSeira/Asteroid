@@ -3,6 +3,7 @@ package xyz.zcraft.asteroid.gacha.data.market;
 import lombok.Getter;
 import xyz.zcraft.asteroid.util.Query;
 
+import java.util.Locale;
 import java.util.Objects;
 
 public abstract class Identifier {
@@ -72,7 +73,7 @@ public abstract class Identifier {
 
         @Override
         public int hashCode() {
-            return Objects.hash(OBJ, username, sig);
+            return Objects.hash(OBJ, username == null ? null : username.toLowerCase(Locale.ROOT), sig);
         }
 
         @Override
@@ -118,7 +119,7 @@ public abstract class Identifier {
 
         @Override
         public int hashCode() {
-            return Objects.hash(OBJ, itemId);
+            return Objects.hash(OBJ, itemId == null ? null : itemId.toLowerCase(Locale.ROOT));
         }
 
         @Override

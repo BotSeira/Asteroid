@@ -3,6 +3,7 @@ package xyz.zcraft.asteroid.gacha.data.market;
 import lombok.Getter;
 import xyz.zcraft.asteroid.util.Query;
 
+import java.util.Locale;
 import java.util.Objects;
 
 public abstract class GuideIdentifier {
@@ -39,7 +40,7 @@ public abstract class GuideIdentifier {
 
         @Override
         public int hashCode() {
-            return Objects.hash(OBJ, cardId);
+            return Objects.hash(OBJ, cardId == null ? null : cardId.toLowerCase(Locale.ROOT));
         }
 
         @Override
@@ -79,7 +80,7 @@ public abstract class GuideIdentifier {
 
         @Override
         public int hashCode() {
-            return Objects.hash(OBJ, itemId);
+            return Objects.hash(OBJ, itemId == null ? null : itemId.toLowerCase(Locale.ROOT));
         }
 
         @Override

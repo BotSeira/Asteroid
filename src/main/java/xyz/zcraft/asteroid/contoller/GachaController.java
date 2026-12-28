@@ -20,12 +20,27 @@ public class GachaController {
     private static final Logger LOG = LogManager.getLogger(GachaController.class);
     private static final Gson GSON = new Gson();
 
-    private final BrowserInstance browser;
+    private final BrowserService browserService;
+    private volatile BrowserInstance browser;
     private final String apiKey;
 
     public GachaController(BrowserService browserService, GachaConfig config) {
-        this.browser = browserService.createBrowser(true);
+        this.browserService = browserService;
         this.apiKey = config.apiKey();
+    }
+
+    private BrowserInstance getBrowser() {
+        BrowserInstance current = browser;
+        if (current == null) {
+            synchronized (this) {
+                current = browser;
+                if (current == null) {
+                    current = browserService.createBrowser(true);
+                    browser = current;
+                }
+            }
+        }
+        return current;
     }
 
     /**
@@ -34,12 +49,13 @@ public class GachaController {
     @Deprecated
     public void getUserProfile(Context ctx) {
         final String username = requirePathString(ctx, "username");
+        final BrowserInstance instance = getBrowser();
 
-        final UUID page = browser.createPage(GachaApi.getProfilePageUrl(username));
-        browser.waitForPage(page, 10 * 1000);
-        browser.pageEval(page, "document.querySelector('.pf-country')?.remove()");
-        final byte[] screenshot = browser.getScreenshot(page, ".pf");
-        browser.closePage(page);
+        final UUID page = instance.createPage(GachaApi.getProfilePageUrl(username));
+        instance.waitForPage(page, 10 * 1000);
+        instance.pageEval(page, "document.querySelector('.pf-country')?.remove()");
+        final byte[] screenshot = instance.getScreenshot(page, ".pf");
+        instance.closePage(page);
 
         ctx.status(200).contentType("image/png").result(screenshot);
     }

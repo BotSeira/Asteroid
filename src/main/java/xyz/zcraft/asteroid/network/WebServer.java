@@ -129,9 +129,14 @@ public class WebServer implements Closeable {
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {
-            app.stop();
-            router.templateController.close();
-            router.marketController.close();
+            try {
+                app.stop();
+            } finally {
+                router.templateController.close();
+                router.marketController.close();
+                router.browserService.close();
+                router.cos.close();
+            }
         }
     }
 }

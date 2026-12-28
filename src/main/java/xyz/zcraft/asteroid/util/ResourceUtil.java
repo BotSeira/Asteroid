@@ -10,6 +10,9 @@ public class ResourceUtil {
 
     public static byte[] getResourceAsBytes(String name) throws IOException {
         try (InputStream is = getResourceAsStream(name)) {
+            if (is == null) {
+                throw new java.io.FileNotFoundException("Resource not found: " + name);
+            }
             return is.readAllBytes();
         }
     }

@@ -113,6 +113,7 @@ public final class GachaMarketService implements AutoCloseable {
                     try {
                         rateGate.acquire();
                     } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                         throw new RuntimeException(e);
                     }
                     return GachaApi.getMarketItemListings(apiKey, 100, i, "newest", identifier, Item.class);
@@ -142,6 +143,7 @@ public final class GachaMarketService implements AutoCloseable {
                     try {
                         rateGate.acquire();
                     } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
                         throw new RuntimeException(e);
                     }
                     return GachaApi.getMarketItemListings(apiKey, 100, i, "newest", identifier, Card.class);
@@ -152,6 +154,10 @@ public final class GachaMarketService implements AutoCloseable {
 
         final TreeMap<Double, Long> group = new TreeMap<>();
         for (var order : cardOrders.values()) {
+            Card card = order.obj();
+            if (card == null || card.player() == null || card.player().username() == null) continue;
+            if (!identifier.getUsername().equalsIgnoreCase(card.player().username())) continue;
+            if ((card.sig() != null) != identifier.isSig()) continue;
             group.merge((double) order.price(), 1L, Long::sum);
         }
 

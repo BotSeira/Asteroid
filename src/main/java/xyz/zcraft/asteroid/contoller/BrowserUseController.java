@@ -1,9 +1,6 @@
 package xyz.zcraft.asteroid.contoller;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.*;
 import com.microsoft.playwright.Response;
 import io.javalin.http.Context;
 import org.apache.logging.log4j.LogManager;
@@ -16,9 +13,8 @@ import xyz.zcraft.asteroid.network.ErrorCode;
 import xyz.zcraft.asteroid.util.CosService;
 import xyz.zcraft.asteroid.util.UploadedImage;
 
-import java.util.Base64;
-import java.util.Map;
-import java.util.UUID;
+import java.net.URI;
+import java.util.*;
 
 import static xyz.zcraft.asteroid.util.RequestUtil.*;
 
@@ -33,27 +29,35 @@ public class BrowserUseController {
         this.cosService = cos;
     }
 
+    private static UUID parseUuid(Context ctx, String name) {
+        try {
+            return UUID.fromString(requirePathString(ctx, name));
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Invalid " + name);
+        }
+    }
+
     public void createBrowser(Context ctx) {
         final BrowserInstance browser = browserService.createBrowser();
         putResult(ctx, "browser_uuid", browser.getUuid().toString());
     }
 
     public void closeBrowser(Context ctx) {
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
         browserService.closeBrowser(uuid);
         putResult(ctx, "browser_uuid", uuid.toString());
     }
 
     public void createPage(Context ctx) {
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
         final BrowserInstance browser = browserService.getBrowser(uuid);
         final UUID page = browser.createPage();
         putResult(ctx, "page_uuid", page.toString());
     }
 
     public void closePage(Context ctx) {
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
-        final UUID pageUuid = UUID.fromString(requirePathString(ctx, "pageUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
+        final UUID pageUuid = parseUuid(ctx, "pageUuid");
         final BrowserInstance browser = browserService.getBrowser(uuid);
         final boolean success = browser.closePage(pageUuid);
         putResult(ctx, Map.of(
@@ -63,7 +67,7 @@ public class BrowserUseController {
     }
 
     public void getPages(Context ctx) {
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
         final BrowserInstance browser = browserService.getBrowser(uuid);
         final Map<String, Map.Entry<String, String>> pages = browser.getPages();
         JsonObject jsonObject = new JsonObject();
@@ -77,8 +81,8 @@ public class BrowserUseController {
     }
 
     public void getPageContent(Context ctx) {
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
-        final UUID pageUuid = UUID.fromString(requirePathString(ctx, "pageUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
+        final UUID pageUuid = parseUuid(ctx, "pageUuid");
         final boolean purify = optionalBoolean(ctx, "purify", true);
         final BrowserInstance browser = browserService.getBrowser(uuid);
         final String selector = optionalString(ctx, "selector");
@@ -90,14 +94,19 @@ public class BrowserUseController {
     }
 
     public void evalPage(Context ctx) {
-        final EvalRequest request = GSON.fromJson(JsonParser.parseString(ctx.body()), EvalRequest.class);
+        final EvalRequest request;
+        try {
+            request = GSON.fromJson(JsonParser.parseString(ctx.body()), EvalRequest.class);
+        } catch (JsonParseException e) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Invalid JSON body");
+        }
 
         if (request == null || request.expr() == null) {
             throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT);
         }
 
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
-        final UUID pageUuid = UUID.fromString(requirePathString(ctx, "pageUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
+        final UUID pageUuid = parseUuid(ctx, "pageUuid");
         final BrowserInstance browser = browserService.getBrowser(uuid);
         final Object result = browser.pageEval(pageUuid, request.expr());
 
@@ -105,38 +114,61 @@ public class BrowserUseController {
     }
 
     public void navigatePage(Context ctx) {
-        final JsonElement jsonElement = JsonParser.parseString(ctx.body());
-        final NavigateRequest navigateRequest = GSON.fromJson(jsonElement, NavigateRequest.class);
+        final NavigateRequest navigateRequest;
+        try {
+            final JsonElement jsonElement = JsonParser.parseString(ctx.body());
+            navigateRequest = GSON.fromJson(jsonElement, NavigateRequest.class);
+        } catch (JsonParseException e) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Invalid JSON body");
+        }
 
-        if (navigateRequest.url() == null || navigateRequest.url().isBlank()) {
+        if (navigateRequest == null || navigateRequest.url() == null || navigateRequest.url().isBlank()) {
             throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT);
         }
 
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
-        final UUID pageUuid = UUID.fromString(requirePathString(ctx, "pageUuid"));
-        final BrowserInstance browser = browserService.getBrowser(uuid);
-        final Response response = browser.navigatePage(pageUuid, navigateRequest.url());
+        final URI uri;
+        try {
+            uri = URI.create(navigateRequest.url().trim());
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Invalid URL");
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!"http".equals(scheme) && !"https".equals(scheme)) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Only http and https URLs are allowed");
+        }
 
-        putResult(ctx, Map.of(
-                "ok", response.ok(),
-                "status", response.status(),
-                "statusText", response.statusText(),
-                "allHeaders", response.allHeaders()
-        ));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
+        final UUID pageUuid = parseUuid(ctx, "pageUuid");
+        final BrowserInstance browser = browserService.getBrowser(uuid);
+        final Response response = browser.navigatePage(pageUuid, uri.toString());
+
+        Map<String, Object> result = new HashMap<>();
+        if (response != null) {
+            result.put("ok", response.ok());
+            result.put("status", response.status());
+            result.put("statusText", response.statusText() == null ? "" : response.statusText());
+            result.put("allHeaders", response.allHeaders() == null ? Map.of() : response.allHeaders());
+        } else {
+            result.put("ok", false);
+            result.put("status", 0);
+            result.put("statusText", "");
+            result.put("allHeaders", Map.of());
+        }
+        putResult(ctx, result);
     }
 
     public void waitForPage(Context ctx) {
         final int timeout = requirePositiveInt(ctx, "timeout");
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
-        final UUID pageUuid = UUID.fromString(requirePathString(ctx, "pageUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
+        final UUID pageUuid = parseUuid(ctx, "pageUuid");
         final BrowserInstance browser = browserService.getBrowser(uuid);
         browser.waitForPage(pageUuid, timeout);
         putResult(ctx, "page_uuid", pageUuid.toString());
     }
 
     public void getPageScreenshot(@NotNull Context ctx) {
-        final UUID uuid = UUID.fromString(requirePathString(ctx, "browserUuid"));
-        final UUID pageUuid = UUID.fromString(requirePathString(ctx, "pageUuid"));
+        final UUID uuid = parseUuid(ctx, "browserUuid");
+        final UUID pageUuid = parseUuid(ctx, "pageUuid");
         final boolean url = optionalBoolean(ctx, "url", false);
         final String selector = optionalString(ctx, "selector");
         final BrowserInstance browser = browserService.getBrowser(uuid);

@@ -23,6 +23,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Iterator;
 import java.util.Locale;
@@ -33,7 +34,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public class CosService implements AutoCloseable {
     private static final Logger LOG = LogManager.getLogger(CosService.class);
-    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
+    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .build();
     private static final long CACHE_TTL_MILLIS = 24 * 60 * 60 * 1000L;
     private static final long CACHE_CLEANUP_INTERVAL_MILLIS = 60 * 60 * 1000L;
 
@@ -119,12 +122,13 @@ public class CosService implements AutoCloseable {
         }
 
         long now = System.currentTimeMillis();
-        return urlCache.compute(media.digest(), (digest, existing) -> {
-            if (existing != null && !existing.isExpired(now)) {
-                return existing;
-            }
-            return new FileUpload(doUpload(objectKey, media), now);
-        }).url();
+        FileUpload existing = urlCache.get(media.digest());
+        if (existing != null && !existing.isExpired(now)) {
+            return existing.url();
+        }
+        String uploadedUrl = doUpload(objectKey, media);
+        urlCache.put(media.digest(), new FileUpload(uploadedUrl, now));
+        return uploadedUrl;
     }
 
     private void cleanupExpiredCache() {
@@ -152,7 +156,7 @@ public class CosService implements AutoCloseable {
 
     private DownloadedMedia downloadMedia(String sourceUrl) {
         try {
-            HttpRequest request = HttpRequest.newBuilder().uri(URI.create(sourceUrl)).GET().build();
+            HttpRequest request = HttpRequest.newBuilder().uri(URI.create(sourceUrl)).timeout(Duration.ofSeconds(30)).GET().build();
 
             HttpResponse<byte[]> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {

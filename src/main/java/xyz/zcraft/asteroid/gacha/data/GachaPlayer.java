@@ -30,6 +30,7 @@ public record GachaPlayer(
 ) {
 
     public static String getClassName(String cls) {
+        if (cls == null) return "未知(null)";
         return switch (cls) {
             case "dps" -> "输出";
             case "cc" -> "控制";
@@ -40,6 +41,7 @@ public record GachaPlayer(
     }
 
     public static String getRarityName(String rarity) {
+        if (rarity == null) return "未知(null)";
         return switch (rarity) {
             case "divine" -> "神圣";
             case "mythic" -> "神话";

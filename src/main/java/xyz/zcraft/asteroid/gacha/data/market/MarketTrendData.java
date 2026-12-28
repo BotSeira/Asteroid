@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 
 import java.time.Instant;
 import java.util.*;
+
 import static xyz.zcraft.asteroid.gacha.data.market.MarketTrendSettings.*;
 
 public record MarketTrendData(
@@ -19,6 +20,7 @@ public record MarketTrendData(
     public static MarketTrendData fromHistory(JsonArray history, List<MarketTrade> trades, Instant start, Instant end) {
         List<JsonObject> all = new ArrayList<>();
         for (var entry : history) {
+            if (entry == null || !entry.isJsonObject()) continue;
             var row = entry.getAsJsonObject();
             if (time(row) <= end.toEpochMilli()) all.add(row);
         }

@@ -1,10 +1,7 @@
 package xyz.zcraft.asteroid.contoller;
 
-import com.microsoft.playwright.Route;
 import io.javalin.http.Context;
 import org.jetbrains.annotations.NotNull;
-import org.thymeleaf.TemplateEngine;
-import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import xyz.zcraft.asteroid.config.GachaConfig;
 import xyz.zcraft.asteroid.exception.ApiException;
 import xyz.zcraft.asteroid.gacha.GachaApi;
@@ -16,9 +13,7 @@ import xyz.zcraft.asteroid.gacha.data.market.MarketSummary;
 import xyz.zcraft.asteroid.gacha.data.market.MarketTrendData;
 import xyz.zcraft.asteroid.network.ErrorCode;
 import xyz.zcraft.asteroid.util.TemplateRenderer;
-import xyz.zcraft.image.HtmlRenderer;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.regex.Pattern;
@@ -62,14 +57,14 @@ public final class MarketController implements AutoCloseable {
         String id = ctx.pathParam("item_id");
         if (!GachaMarketService.ITEMS.contains(id))
             throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Unknown market item");
+        String scale = validateScale(ctx.queryParam("scale"));
 
         var identifier = Identifier.Item.of(id);
         service.fetchItemNow(identifier);
 
-        String scale = validateScale(ctx.queryParam("scale"));
         var end = Instant.now();
         var start = rangeStart(end, scale);
-        var history = service.store.history(id, start.toEpochMilli());
+        var history = service.store.history(id, start.toEpochMilli(), end.toEpochMilli());
         var trend = MarketTrendData.fromHistory(history, GachaApi.getMarketHistory(apiKey, identifier, start, end), start, end);
         var data = new org.thymeleaf.context.Context();
         data.setVariable("name", GachaMarketService.getItemName(id));
@@ -114,6 +109,7 @@ public final class MarketController implements AutoCloseable {
     public void playerTrend(@NotNull Context ctx) {
         final String username = requirePathString(ctx, "username");
         final boolean sig = optionalBoolean(ctx, "sig", false);
+        String scale = validateScale(ctx.queryParam("scale"));
 
 
         final GachaPlayer player = GachaApi.searchPlayers(apiKey, username, 10, 0, "popular").stream()
@@ -128,10 +124,9 @@ public final class MarketController implements AutoCloseable {
 
         service.fetchCardNow(identifier);
 
-        String scale = validateScale(ctx.queryParam("scale"));
         var end = Instant.now();
         var start = rangeStart(end, scale);
-        var history = service.store.history(identifier.getUniqueId(), start.toEpochMilli());
+        var history = service.store.history(identifier.getUniqueId(), start.toEpochMilli(), end.toEpochMilli());
         var trend = MarketTrendData.fromHistory(history, GachaApi.getMarketHistory(apiKey, identifier, start, end), start, end);
         var data = new org.thymeleaf.context.Context();
         data.setVariable("name", player.username());

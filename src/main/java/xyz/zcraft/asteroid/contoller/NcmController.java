@@ -41,9 +41,17 @@ public class NcmController {
     }
 
     public void matchSong(Context ctx) {
-        final SongMatchPayload payload = GSON.fromJson(ctx.body(), SongMatchPayload.class);
+        final SongMatchPayload payload;
+        try {
+            payload = GSON.fromJson(ctx.body(), SongMatchPayload.class);
+        } catch (com.google.gson.JsonParseException e) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Invalid JSON body");
+        }
         if (payload == null || payload.url() == null || payload.url().isEmpty()) {
             throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "Missing song url");
+        }
+        if (payload.startSeconds() < 0 || payload.duration() <= 0) {
+            throw new ApiException(ErrorCode.ILLEGAL_ARGUMENT, "startSeconds must be >= 0 and duration must be > 0");
         }
 
         final String audioFp = NcmApi.getAudioFp(payload.url(), payload.startSeconds(), payload.duration());

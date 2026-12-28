@@ -37,17 +37,22 @@ public class BraveSearchController {
     public void search(Context ctx) {
         final String query = requireString(ctx, "q");
 
+        if (config.apiKey() == null || config.apiKey().isBlank()) {
+            throw new ApiException(ErrorCode.FETCH_FAILED, "Brave search API key not configured");
+        }
+
         final var builder = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.ALWAYS)
                 .connectTimeout(Duration.ofSeconds(10));
 
-        if (config.proxy().enabled()) {
+        if (config.proxy() != null && config.proxy().enabled()) {
             builder.proxy(ProxySelector.of(new InetSocketAddress(config.proxy().host(), config.proxy().port())));
         }
 
         try (HttpClient client = builder.build()) {
             var request = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.search.brave.com/res/v1/web/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)))
+                    .timeout(Duration.ofSeconds(20))
                     .header("Accept", "application/json")
                     .header("X-Subscription-Token", config.apiKey())
                     .build();
@@ -59,7 +64,11 @@ public class BraveSearchController {
             final JsonElement data = JsonParser.parseString(response.body());
 
             putResult(ctx, data);
-        } catch (IOException | InterruptedException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.error(e);
+            throw new ApiException(ErrorCode.FETCH_FAILED);
+        } catch (IOException e) {
             LOG.error(e);
             throw new ApiException(ErrorCode.FETCH_FAILED);
         }

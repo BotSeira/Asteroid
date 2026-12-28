@@ -39,10 +39,10 @@ public final class GachaMarketStore {
     private static final Gson GSON = new Gson();
 
     public void save(String item, Guide guide, JsonArray distribution) {
-        try (var c = open(); var s = c.prepareStatement("INSERT INTO market_snapshot VALUES(?,?,?,?)")) {
+        try (var c = open(); var s = c.prepareStatement("INSERT OR REPLACE INTO market_snapshot VALUES(?,?,?,?)")) {
             s.setString(1, item);
             s.setLong(2, System.currentTimeMillis());
-            s.setString(3, GSON.toJson(guide));
+            s.setString(3, guide == null ? "{}" : GSON.toJson(guide));
             s.setString(4, distribution.toString());
             s.executeUpdate();
         } catch (SQLException e) {
@@ -51,14 +51,20 @@ public final class GachaMarketStore {
     }
 
     public JsonArray history(String item, long since) {
+        return history(item, since, Long.MAX_VALUE);
+    }
+
+    public JsonArray history(String item, long since, long until) {
         var result = new JsonArray();
-        try (var c = open(); var s = c.prepareStatement("SELECT time,guide,distribution FROM market_snapshot WHERE item=? AND time>=? ORDER BY time")) {
+        try (var c = open(); var s = c.prepareStatement("SELECT time,guide,distribution FROM market_snapshot WHERE item=? AND time>=? AND time<=? ORDER BY time")) {
             s.setString(1, item);
             s.setLong(2, since);
+            s.setLong(3, until);
             try (var r = s.executeQuery()) {
                 String latestDistribution = "[]";
                 while (r.next()) {
-                    var row = JsonParser.parseString(r.getString(2)).getAsJsonObject();
+                    var parsed = JsonParser.parseString(r.getString(2));
+                    var row = (parsed != null && parsed.isJsonObject()) ? parsed.getAsJsonObject() : new com.google.gson.JsonObject();
                     row.addProperty("time", r.getLong(1));
                     latestDistribution = r.getString(3);
                     result.add(row);

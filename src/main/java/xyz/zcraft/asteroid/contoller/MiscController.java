@@ -16,6 +16,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.Map;
 
 import static xyz.zcraft.asteroid.util.RequestUtil.putResult;
@@ -40,17 +41,22 @@ public class MiscController {
         try {
             final var request = HttpRequest.newBuilder()
                     .uri(URI.create("https://lab.magiconch.com/api/nbnhhsh/guess"))
+                    .timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(Map.of("text", text))))
                     .build();
 
-            try (final var client = HttpClient.newHttpClient()) {
+            try (final var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()) {
                 final HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
                 final JsonArray data = JsonParser.parseString(response.body()).getAsJsonArray();
 
                 putResult(ctx, GSON.toJsonTree(Map.of("result", data)));
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.error("Interrupted while processing nbnhhsh request", e);
+            throw new ApiException(ErrorCode.FETCH_FAILED, "Failed to query text");
         } catch (Exception e) {
             LOG.error("Error occurred while processing nbnhhsh request", e);
             throw new ApiException(ErrorCode.FETCH_FAILED, "Failed to query text");
