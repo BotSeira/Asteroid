@@ -24,6 +24,7 @@ ncm:
     token:
 
 braveSearch:
+  endpoint: 'https://api.search.brave.com/res/v1/web/search'
   apiKey:
   proxy:
     enabled: false

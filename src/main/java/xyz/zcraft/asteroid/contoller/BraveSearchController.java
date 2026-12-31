@@ -51,7 +51,7 @@ public class BraveSearchController {
 
         try (HttpClient client = builder.build()) {
             var request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://bravesearch.seira.top/res/v1/web/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)))
+                    .uri(URI.create(config.endpoint() + "?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)))
                     .timeout(Duration.ofSeconds(20))
                     .header("Accept", "application/json")
                     .header("X-Subscription-Token", config.apiKey())

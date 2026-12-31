@@ -1,6 +1,7 @@
 package xyz.zcraft.asteroid.config;
 
 public record BraveSearchConfig(
+        String endpoint,
         String apiKey,
         ProxyConfig proxy
 ) {
