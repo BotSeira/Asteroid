@@ -54,6 +54,7 @@ public class WebServer implements Closeable {
 
             cfg.routes
                     .post("/templates/{templateName}/render", router.templateController::render)
+                    .post("/render/html", router.templateController::renderHtml)
                     .get("/minecraft/servers/{server}/status", router.minecraftController::serverStatus)
 
                     .get("/ncm/songs/search", router.ncmController::searchSong)

@@ -18,6 +18,10 @@ public class TemplateRenderer implements Closeable {
     );
 
     private static final Map<String, byte[]> BUNDLED = loadBundled();
+
+    public static byte[] bundledAsset(String name) {
+        return BUNDLED.get(name);
+    }
     private final TemplateEngine engine = new TemplateEngine();
     private final HtmlRenderer renderer = new HtmlRenderer(
             2, 32, 30000,

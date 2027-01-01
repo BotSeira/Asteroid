@@ -23,7 +23,7 @@ public class Router {
     final MarketController marketController;
     final CosService cos;
     final BrowserService browserService;
-    final TemplateController templateController = new TemplateController();
+    final TemplateController templateController;
     final TemplateRenderer renderer = new TemplateRenderer();
 
     public Router(AppConfig conf) {
@@ -31,13 +31,16 @@ public class Router {
 
         CosService cosInit = null;
         BrowserService browserInit = null;
+        TemplateController templateInit = null;
         MarketController marketInit = null;
         try {
             cosInit = new CosService(conf.cos());
             browserInit = new BrowserService(conf.browser().proxy());
+            templateInit = new TemplateController(cosInit);
 
             this.cos = cosInit;
             this.browserService = browserInit;
+            this.templateController = templateInit;
             this.minecraftController = new MinecraftController();
             this.ncmController = new NcmController();
             this.braveSearchController = new BraveSearchController(conf.braveSearch());
@@ -49,7 +52,7 @@ public class Router {
         } catch (RuntimeException e) {
             if (marketInit != null) marketInit.close();
             else renderer.close();
-            templateController.close();
+            if (templateInit != null) templateInit.close();
             if (browserInit != null) browserInit.close();
             if (cosInit != null) cosInit.close();
             throw e;
